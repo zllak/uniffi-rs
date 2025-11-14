@@ -113,16 +113,23 @@ pub fn create_metadata_items(
     let static_ident = format_ident!("UNIFFI_META_{crate_name_upper}_{kind_upper}_{name_upper}");
     let checksum_fn = checksum_fn_name.map(|name| {
         let ident = Ident::new(&name, Span::call_site());
-        quote! {
-            #[doc(hidden)]
-            #[unsafe(no_mangle)]
-            pub extern "C" fn #ident() -> u16 {
-                // Force constant evaluation to ensure:
-                // 1. The checksum is computed at compile time; and
-                // 2. The metadata buffer is not embedded into the binary.
-                const CHECKSUM: u16 = #const_ident.checksum();
-                CHECKSUM
+        if cfg!(feature = "enable-checksums") {
+            quote! {
+                #[doc(hidden)]
+                #[unsafe(no_mangle)]
+                pub extern "C" fn #ident() -> u16 {
+                    // Force constant evaluation to ensure:
+                    // 1. The checksum is computed at compile time; and
+                    // 2. The metadata buffer is not embedded into the binary.
+                    const CHECKSUM: u16 = #const_ident.checksum();
+                    CHECKSUM
+                }
             }
+        } else {
+            // User chose to disable the generation of checksums, so we do not
+            // generate them.
+            // Keep in mind to also use the omit_checksums option of uniffi_bindgen.
+            quote! {}
         }
     });
 
